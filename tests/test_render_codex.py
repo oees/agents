@@ -7,12 +7,13 @@ from pathlib import Path
 import pytest
 
 from oees_agents import writer
+from oees_agents.agents_md import CODEX_INSTRUCTION_LIMIT
 from oees_agents.blocks import BEGIN, END
 from oees_agents.content import load_content
 from oees_agents.manifest import Manifest, Project
 from oees_agents.output import Output
 from oees_agents.scope import machine_layout
-from oees_agents.targets.codex import CODEX_INSTRUCTION_LIMIT, render
+from oees_agents.targets.codex import render
 from oees_agents.writer import Plan
 
 from conftest import CONDUCT, CONTEXT_BEGIN, DEFAULTS, IN_PROJECT, PROJECT, write

@@ -7,6 +7,9 @@ it is listed as a conflict and left alone unless `force` is set. Files the
 lock owns that the new render no longer produces are removed, so disabling
 a kit cleans up after it. Symlinks and malformed markers are never forced.
 
+A render can mark paths as required, because other paths depend on them. A
+conflict on a required path blocks the whole plan: `apply` writes nothing.
+
 An optional file (Claude Code's settings.json) is written only where the
 project has no file of its own. A project's own file there is listed in
 `own`, never a conflict, so `check` passes; `force` replaces it.
@@ -61,6 +64,8 @@ class Plan:
     lock: Lock
     own: tuple[str, ...] = ()
     """Optional paths where the project keeps a file of its own."""
+    blocked: tuple[Conflict, ...] = ()
+    """Conflicts on required paths: while there are any, `apply` writes nothing."""
 
     @property
     def is_clean(self) -> bool:
@@ -115,10 +120,18 @@ def plan(root: Path, output: Output, lock: Lock | None, force: bool = False) -> 
         builder.attempt("files", path, partial(builder.drop_file, path))
     for path in sorted(set(lock.blocks) - output.paths):
         builder.attempt("blocks", path, partial(builder.drop_block, path))
-    return builder.build()
+    return builder.build(output.required)
+
+
+def ensure_unblocked(pending: Plan) -> None:
+    """Refuse a plan that would leave a required path untouched."""
+    if pending.blocked:
+        reasons = "\n".join(f"  {conflict.path}: {conflict.reason}" for conflict in pending.blocked)
+        raise WriterError(f"wrote nothing, because other generated files depend on:\n{reasons}")
 
 
 def apply(root: Path, pending: Plan) -> None:
+    ensure_unblocked(pending)
     root = root.resolve()
     for path, data in pending.writes.items():
         write_atomic(root / path, data)
@@ -226,7 +239,7 @@ class _Builder:
             raise _Refused(_edited(self.lock.blocks[path], "managed block"))
         self.unblocked[path] = remove(current)
 
-    def build(self) -> Plan:
+    def build(self, required: frozenset[str]) -> Plan:
         return Plan(
             writes=dict(sorted(self.writes.items())),
             deletes=tuple(sorted(self.deletes)),
@@ -235,6 +248,12 @@ class _Builder:
             unchanged=tuple(sorted(self.unchanged)),
             warnings=tuple(self.warnings),
             own=tuple(sorted(self.own)),
+            blocked=tuple(
+                sorted(
+                    (conflict for conflict in self.conflicts if conflict.path in required),
+                    key=lambda conflict: conflict.path,
+                )
+            ),
             lock=Lock(
                 files=dict(sorted(self.locked["files"].items())),
                 blocks=dict(sorted(self.locked["blocks"].items())),

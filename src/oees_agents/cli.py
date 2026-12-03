@@ -37,7 +37,7 @@ from oees_agents.questions import (
 from oees_agents.render import render
 from oees_agents.scope import Layout, layout, machine_layout
 from oees_agents.sources import LOCAL, resolve
-from oees_agents.writer import Plan, apply, plan, read_lock
+from oees_agents.writer import Plan, apply, ensure_unblocked, plan, read_lock
 
 app = typer.Typer(
     help="Install the OEES conduct, defaults, skills and kits for Claude Code, Cursor and Codex.",
@@ -181,6 +181,8 @@ def init(
         )
         output = render(manifest, content, install_layout)
         if install is not None:
+            # A blocked install must keep its old files, so check before deleting them.
+            ensure_unblocked(plan(root, output, read_lock(root), force))
             legacy.migrate(root, install)
             _report_legacy(install)
         pending = plan(root, output, read_lock(root), force)

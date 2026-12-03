@@ -11,7 +11,8 @@ from oees_agents import __version__, legacy, sources
 from oees_agents.cli import app
 from oees_agents.content import load_content
 from oees_agents.manifest import MANIFEST_NAME, read_manifest, write_manifest
-from oees_agents.writer import LOCK_NAME
+from oees_agents.output import ManagedBlock, Output
+from oees_agents.writer import LOCK_NAME, sync
 
 from conftest import DEFAULTS, REPO, build_content_tree
 
@@ -75,10 +76,27 @@ def test_init_with_flags_writes_the_manifest_files_and_lock(
     assert manifest.extras.subagents == "extended"
     assert (project / LOCK_NAME).is_file()
     assert (project / ".claude/skills/fastapi/SKILL.md").is_file()
-    assert not (project / ".claude/rules/tdd.md").exists()
-    assert "@rules/tdd.md" not in (project / ".claude/CLAUDE.md").read_text()
-    assert "**portal**: B2B platform" in (project / "AGENTS.md").read_text()
+    assert not (project / ".claude/rules").exists()
+    assert "@../AGENTS.md" in (project / ".claude/CLAUDE.md").read_text()
+    agents_md = (project / "AGENTS.md").read_text()
+    assert "**portal**: B2B platform" in agents_md
+    assert "content/defaults/tdd.md" not in agents_md
     assert not (project / ".cursor").exists()
+
+
+def test_a_claude_only_install_writes_the_agents_md_that_claude_md_imports(
+    project: Path, content_root: Path
+) -> None:
+    result = init(project, content_root, "--target", "claude")
+    check = invoke("check", project, "--content-dir", content_root)
+
+    assert result.exit_code == 0, result.output
+    assert "@../AGENTS.md" in (project / ".claude/CLAUDE.md").read_text()
+    agents_md = (project / "AGENTS.md").read_text()
+    assert "**portal**: B2B platform" in agents_md
+    assert "<!-- Source: content/conduct/conduct.md -->" in agents_md
+    assert not (project / ".claude/rules").exists()
+    assert check.exit_code == 0, check.output
 
 
 def test_init_answers_piped_questions_in_order(project: Path, content_root: Path) -> None:
@@ -158,16 +176,78 @@ def test_init_from_a_content_dir_records_local_as_source(project: Path, content_
     assert read_manifest(project / MANIFEST_NAME).source == "local"
 
 
+def test_init_writes_nothing_when_agents_md_is_a_symlink(project: Path, content_root: Path) -> None:
+    (project / "CLAUDE.md").write_text("# Our notes\n")
+    (project / "AGENTS.md").symlink_to("CLAUDE.md")
+
+    result = init(project, content_root, "--target", "claude")
+
+    assert result.exit_code == 1
+    assert "AGENTS.md: is a symlink" in result.stderr
+    assert not (project / ".claude").exists()
+    assert not (project / MANIFEST_NAME).exists()
+    assert (project / "CLAUDE.md").read_text() == "# Our notes\n"
+
+
+V1_CLAUDE_MD = ManagedBlock(
+    body="## Shared engineering rules\nClaude Code loads each rule from the `rules/` directory.\n",
+    placement="top",
+)
+
+
+def v1_install(project: Path, content_root: Path) -> None:
+    """What 1.0.0 left: one file per rule, CLAUDE.md naming rules/, and no AGENTS.md."""
+    init(project, content_root, "--target", "claude")
+    sync(
+        project,
+        Output(
+            files={".claude/rules/git.md": b"# Git\n"}, blocks={".claude/CLAUDE.md": V1_CLAUDE_MD}
+        ),
+    )
+
+
+def test_update_moves_a_v1_install_from_rule_files_to_the_agents_md_import(
+    project: Path, content_root: Path
+) -> None:
+    v1_install(project, content_root)
+
+    result = invoke("update", project, "--content-dir", content_root)
+    check = invoke("check", project, "--content-dir", content_root)
+
+    assert result.exit_code == 0, result.output
+    assert not (project / ".claude/rules/git.md").exists()
+    claude_md = (project / ".claude/CLAUDE.md").read_text()
+    assert "@../AGENTS.md" in claude_md
+    assert "`rules/` directory" not in claude_md
+    assert "<!-- Source: content/defaults/git.md -->" in (project / "AGENTS.md").read_text()
+    assert check.exit_code == 0, check.output
+
+
+def test_update_writes_nothing_while_the_v1_claude_md_block_is_edited(
+    project: Path, content_root: Path
+) -> None:
+    v1_install(project, content_root)
+    claude_md = project / ".claude/CLAUDE.md"
+    claude_md.write_text(claude_md.read_text().replace("directory.", "directory, as we like."))
+
+    result = invoke("update", project, "--content-dir", content_root)
+
+    assert result.exit_code == 1
+    assert ".claude/CLAUDE.md: managed block modified" in result.stderr
+    assert (project / ".claude/rules/git.md").read_text() == "# Git\n"
+    assert not (project / "AGENTS.md").exists()
+
+
 def test_init_lists_files_it_would_not_overwrite(project: Path, content_root: Path) -> None:
-    (project / ".claude/rules").mkdir(parents=True)
-    (project / ".claude/rules/git.md").write_text("Our own git rule.\n")
+    (project / ".claude/agents").mkdir(parents=True)
+    (project / ".claude/agents/implementer.md").write_text("Our own implementer.\n")
 
     result = init(project, content_root, "--target", "claude")
 
     assert result.exit_code == 0, result.output
-    assert ".claude/rules/git.md" in result.output
+    assert ".claude/agents/implementer.md" in result.output
     assert "not written by oees-agents" in result.output
-    assert (project / ".claude/rules/git.md").read_text() == "Our own git rule.\n"
+    assert (project / ".claude/agents/implementer.md").read_text() == "Our own implementer.\n"
 
 
 def test_update_rerenders_from_the_manifest_and_removes_a_disabled_kit(
@@ -191,25 +271,27 @@ def test_update_never_re_adds_a_default_the_project_removed(
     invoke("update", project, "--content-dir", content_root)
     invoke("update", project, "--content-dir", content_root)
 
-    assert not (project / ".claude/rules/tdd.md").exists()
+    assert "content/defaults/tdd.md" not in (project / "AGENTS.md").read_text()
 
 
 def test_update_keeps_a_modified_file_unless_forced(project: Path, content_root: Path) -> None:
     init(project, content_root, "--target", "claude")
-    rule = project / ".claude/rules/git.md"
-    rule.write_text("our own git rule\n")
-    (content_root / "content/defaults/git.md").write_text("---\ndescription: g\n---\nNew.\n")
+    agent = project / ".claude/agents/implementer.md"
+    agent.write_text("our own implementer\n")
+    (content_root / "content/subagents/core/implementer.md").write_text(
+        '---\nname: implementer\ndescription: "Use for implementer: new."\n---\nNew.\n'
+    )
 
     kept = invoke("update", project, "--content-dir", content_root)
 
     assert kept.exit_code == 0
-    assert ".claude/rules/git.md" in kept.output
-    assert rule.read_text() == "our own git rule\n"
+    assert ".claude/agents/implementer.md" in kept.output
+    assert agent.read_text() == "our own implementer\n"
 
     forced = invoke("update", project, "--content-dir", content_root, "--force")
 
     assert forced.exit_code == 0
-    assert rule.read_text().endswith("New.\n")
+    assert agent.read_text().endswith("New.\n")
 
 
 def test_update_without_a_manifest_points_at_init(project: Path, content_root: Path) -> None:
@@ -256,11 +338,11 @@ def test_check_fails_when_the_manifest_changed_without_update(
 
 def test_check_never_writes(project: Path, content_root: Path) -> None:
     init(project, content_root, "--target", "claude")
-    (project / ".claude/rules/git.md").unlink()
+    (project / ".claude/agents/implementer.md").unlink()
 
     invoke("check", project, "--content-dir", content_root)
 
-    assert not (project / ".claude/rules/git.md").exists()
+    assert not (project / ".claude/agents/implementer.md").exists()
 
 
 def test_list_prints_kits_defaults_and_extras(content_root: Path) -> None:
@@ -318,7 +400,7 @@ def test_init_with_ref_renders_that_tag_and_pins_it(project: Path, tagged_reposi
 
     assert result.exit_code == 0, result.output
     assert read_manifest(project / MANIFEST_NAME).source == "v9.9.9"
-    assert (project / ".claude/rules/git.md").read_text().endswith("Tagged.\n")
+    assert "Tagged.\n" in (project / "AGENTS.md").read_text()
 
 
 def test_update_with_ref_changes_only_the_source_line(
@@ -446,6 +528,19 @@ def test_init_migrates_a_pre_manifest_install(legacy_project: Path) -> None:
     assert check.exit_code == 0, check.output
 
 
+def test_init_keeps_a_legacy_install_when_agents_md_is_a_symlink(legacy_project: Path) -> None:
+    (legacy_project / "notes.md").write_text("# Notes\n")
+    (legacy_project / "AGENTS.md").symlink_to("notes.md")
+    rules = sorted(path.name for path in (legacy_project / ".claude/rules").iterdir())
+
+    result = init_legacy(legacy_project, "--target", "claude")
+
+    assert result.exit_code == 1
+    assert "AGENTS.md: is a symlink" in result.stderr
+    assert sorted(path.name for path in (legacy_project / ".claude/rules").iterdir()) == rules
+    assert not (legacy_project / MANIFEST_NAME).exists()
+
+
 def test_init_keeps_and_lists_legacy_files_the_project_edited(legacy_project: Path) -> None:
     edited = legacy_project / ".claude/skills/plan/plan.md"
     edited.write_text("Our own tuned plan skill.\n")
@@ -524,7 +619,7 @@ def test_check_says_to_force_when_a_file_was_edited_by_hand(
     project: Path, content_root: Path
 ) -> None:
     init(project, content_root, "--target", "codex", "--target", "claude")
-    (project / ".claude/rules/git.md").write_text("Edited.\n")
+    (project / ".claude/agents/implementer.md").write_text("Edited.\n")
 
     result = invoke("check", project, "--content-dir", content_root)
 
@@ -540,12 +635,12 @@ def test_update_changes_nothing_when_the_source_line_cannot_be_pinned(
     manifest_path.write_text(
         manifest_path.read_text().replace('source = "local"', 'source = """v0.0.1"""')
     )
-    (project / ".claude/rules/git.md").unlink()
+    (project / ".claude/agents/implementer.md").unlink()
 
     result = invoke("update", project, "--content-dir", content_root)
 
     assert result.exit_code == 1
-    assert not (project / ".claude/rules/git.md").exists()
+    assert not (project / ".claude/agents/implementer.md").exists()
 
 
 def test_a_legacy_error_is_reported_without_a_traceback(

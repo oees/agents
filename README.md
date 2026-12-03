@@ -12,7 +12,7 @@ uvx --from git+https://github.com/oees/agents@main oees-agents init
 
 `uvx` runs the CLI in a temporary environment. It installs nothing in the project and nothing globally.
 
-Then commit the result. Add only the targets you picked:
+Then commit the result. Claude Code and Codex both need `AGENTS.md`. Add `.claude/` only for Claude Code, and `.cursor/` only for Cursor:
 
 ```bash
 git add .oees-agents.toml .oees-agents.lock AGENTS.md .claude/ .cursor/
@@ -153,7 +153,7 @@ Calibrate every judgement call to this context. Never assume the code is a throw
 <!-- END OEES PROJECT CONTEXT -->
 ```
 
-It opens the managed block at the top of `.claude/CLAUDE.md` and the managed block at the bottom of `AGENTS.md`, and is `.cursor/rules/00-project-context.mdc` for Cursor. Those managed blocks sit between `<!-- BEGIN OEES SHARED RULES -->` and `<!-- END OEES SHARED RULES -->`; text you write outside them is preserved byte for byte, with its line endings.
+It opens the managed block at the bottom of `AGENTS.md`, and is `.cursor/rules/00-project-context.mdc` for Cursor. Claude Code reads the same block: in a project, the managed block of `.claude/CLAUDE.md` holds only the import `@../AGENTS.md`. Those managed blocks sit between `<!-- BEGIN OEES SHARED RULES -->` and `<!-- END OEES SHARED RULES -->`; text you write outside them is preserved byte for byte, with its line endings.
 
 ## What you get
 
@@ -270,9 +270,9 @@ If the project already has a `.claude/settings.json` that the CLI did not write,
 .oees-agents.lock             what the CLI owns, with hashes
 
 claude:
+AGENTS.md                     the same managed block as for codex
 .claude/
-  CLAUDE.md                   managed block at the top: context, then a note; Claude Code loads rules/ by itself
-  rules/                      conduct and kept defaults
+  CLAUDE.md                   managed block at the top: only @../AGENTS.md
   skills/                     every skill, enabled kits with templates/; reviewing only with subagents
   commands/                   slash commands, unless extras.commands = false
   agents/                     core, or core and extended, subagents
@@ -289,7 +289,7 @@ codex:
 AGENTS.md                     managed block at the bottom: context, then conduct and kept defaults in full
 ```
 
-A machine install writes the same Claude Code tree under `~/.claude/` (with the rules in `rules/oees-agents/`), the Codex rules and session hook under `~/.codex/`, and the manifest and lock into your home directory. See [This project or the whole machine](#this-project-or-the-whole-machine).
+A machine install writes no `AGENTS.md`. It writes the Claude Code tree under `~/.claude/`, with a short header in `CLAUDE.md` and one file per rule in `rules/oees-agents/`. It also writes the Codex rules and session hook under `~/.codex/`, and the manifest and lock into your home directory. See [This project or the whole machine](#this-project-or-the-whole-machine).
 
 ## Updating
 
@@ -306,6 +306,10 @@ oees-agents update --machine
 `update` removes the files that the CLI wrote before and that the new render no longer produces. So when you disable a kit, `update` removes its files. `update` never overwrites a file or managed block whose hash differs from the lock, unless you pass `--force`. A different hash means that someone edited it. `update` also never overwrites a file that the CLI did not write, unless you pass `--force`. Instead, `update` lists each such file and leaves it unchanged.
 
 `update` refuses symlinks and malformed markers, even with `--force`. Review the diff and commit it.
+
+In a project, Claude Code reads its rules through two managed blocks: the import in `.claude/CLAUDE.md` and the rules in `AGENTS.md`. If `update` must leave either block untouched, it writes nothing and exits with an error. Fix the file, or pass `--force` for a hand edit, then run `update` again. `init` does the same, and then it also keeps the files of an old install.
+
+**From 1.0.0.** Version 1.0.0 wrote one file per rule in `.claude/rules/`. `update` removes those files and writes the import. If you edited a rule file, `update` keeps it and lists it. Claude Code still loads a kept file, next to the rules in `AGENTS.md`. Move your edits to your own text in `AGENTS.md`, then delete the file. `--force` deletes the file with your edits.
 
 ## Checking
 
@@ -350,7 +354,15 @@ Your own files at the same paths are not proof.
 
 **What `init` keeps from it.** When `init` finds an old install, it takes the targets, kept defaults and commands from what is present. Kits and subagents start off. To turn them on, pass `--kit` or `--subagents`. So `init` asks only the project-context questions.
 
-**What `init` removes.** `init` removes each old file whose bytes match a version that this repository once shipped at that path. It keeps the old files that you edited and lists them, so that you can decide. In the old `.claude/CLAUDE.md`, `init` removes only the `@rules/` imports. Every other line stays.
+**What `init` removes.** `init` removes each old file whose bytes match a version that this repository once shipped at that path. It keeps the old files that you edited and lists them, so that you can decide. Claude Code still loads a kept file in `.claude/rules/`, next to the rules in `AGENTS.md`. In the old `.claude/CLAUDE.md`, `init` removes only the `@rules/` imports. Every other line stays.
+
+## Claude Code notes
+
+In a project, `.claude/CLAUDE.md` holds only the import `@../AGENTS.md`. The [Claude Code memory docs](https://code.claude.com/docs/en/memory) describe how imports load.
+
+- Claude Code also reads your own text in `AGENTS.md`. It treats an `@path` line in that text as an import.
+- Claude Code asks once before it loads an import from outside the directory where you start it. If you start Claude Code in a subdirectory, approve the import of `AGENTS.md`. If you decline, Claude Code loads no shared rules in that project.
+- Claude Code v2.1.277 and later can read `AGENTS.md` without an import, but only where no `CLAUDE.md` exists. The import never makes Claude Code read the file twice.
 
 ## Codex notes
 
