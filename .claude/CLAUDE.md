@@ -1,11 +1,5 @@
-@../content/conduct/conduct.md
-@../content/conduct/secrets.md
-@../content/conduct/data-protection.md
-@../content/conduct/language.md
-@../content/defaults/tdd.md
-@../content/defaults/git.md
-@../content/defaults/observability.md
-@../content/defaults/migrations.md
-@../content/defaults/api.md
-@../content/defaults/standards.md
-@../content/defaults/quality-gates.md
+<!-- BEGIN OEES SHARED RULES -->
+
+@../AGENTS.md
+
+<!-- END OEES SHARED RULES -->

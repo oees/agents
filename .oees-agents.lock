@@ -1,6 +1,29 @@
 version = 1
 
 [files]
+".claude/agents/engineering-reviewer.md" = "sha256:a8813d06cd2c036c621cea33150f0382d47dd2da904e7a96df3fd8fc55f1f8f6"
+".claude/agents/functional-reviewer.md" = "sha256:1150ff0005feea44ed621b704e40a6eca393951ea01bc15c14cc5a6a58bf09f2"
+".claude/agents/implementer.md" = "sha256:bf1fa9663a05032d651a601e44f8aedfa1e2b22c9e019e9d36e7ddb13df5a39c"
+".claude/agents/security-reviewer.md" = "sha256:c75e6e9071491fece20eb1b1359695c42e4cdbb223b22d85086d274a477557d3"
+".claude/agents/simplifier.md" = "sha256:966883049f83f22e5a50f2d433b79f49b7684e10f184fcfd00993df0a831fec8"
+".claude/agents/test-writer.md" = "sha256:f2135cc8b8034edec8a8f59d4779f16d434584ffdf09646a20fe77236622af9d"
+".claude/commands/code-review.md" = "sha256:d537cb90fa66d781d2c9f657f124f2a0784058bba5a574e90918c1c7093198b5"
+".claude/commands/commit.md" = "sha256:e85a235d777498af274dae92d48144a71f9c6c3461bdcdc6fbde5d849cda7a59"
+".claude/commands/plan.md" = "sha256:798640a550452b8d265a30caf4d64f684a28502ec8f746e5d31391a35e544d37"
+".claude/commands/pr-tidy.md" = "sha256:fbc3114e965c15e4d34a739425ffc3b48510f975059737294d610c4aef38bcc1"
+".claude/commands/shipped.md" = "sha256:33badbe1c50c6c04c23e98ede41ce335bb518b60a04b59e5f20eae3eb7913d3a"
+".claude/commands/test.md" = "sha256:a8f5ee9430242bdc19f834f7a5d9d034d65f7c4711916514ebca688b4847409b"
+".claude/skills/code-review/SKILL.md" = "sha256:8b1df6a5bea3f78ed4f5a81d3f7841158d6051c0d1fda8d7bb95aab4ee386fd8"
+".claude/skills/commit/SKILL.md" = "sha256:bae2958a4d0a490cf4cb59ddcccd088ddc52412935fa27109d281d2a77652d3e"
+".claude/skills/personal-data/SKILL.md" = "sha256:44e772e2f65dbcc899f8dea2364cd035d033587f54690641ab9ccd8f017fa8d2"
+".claude/skills/plan/SKILL.md" = "sha256:1f95edb9042a860fd5ac4c6b0265ae8d85a630fbf6cf68fb34aa277061eca9d5"
+".claude/skills/pr-tidy/SKILL.md" = "sha256:5ae341d9dae4ff9e64a4c2acad8f00be2a75b5054101530d1f693ed0a247615e"
+".claude/skills/python-patterns/SKILL.md" = "sha256:1d0b6c264c97c0445df90c12297afe5af2771d83a1c593151310b2c9dc72195c"
+".claude/skills/reviewing/SKILL.md" = "sha256:1be58ee04b5409aedeb2fcc3a78839a73cc3333a88be4dec217064d904d95379"
+".claude/skills/shipped/SKILL.md" = "sha256:32374e435d1a95807d48b836ff8eb629b2d21fc6bd6302ac3a1cc61fb5e395b3"
+".claude/skills/test/SKILL.md" = "sha256:2fbfd8faff2581b27a3c9e09a20fe5ffdc8e61966262b53750aecb9df746357f"
+".claude/skills/typescript-patterns/SKILL.md" = "sha256:1ac9b99089bf8e350e5df50c204d3dfa88d66a0a62bfd61089347850d76fc94f"
 
 [blocks]
+".claude/CLAUDE.md" = "sha256:9816b9b9cb70390827b6766836f1b47047fed79aceefcb8a397bd88fe2a3d5ab"
 "AGENTS.md" = "sha256:f18f4efa6cf9fe1b7b8f5ebfec331dde602254d5f211bf0253f9c8d429d8c30c"
