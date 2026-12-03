@@ -405,8 +405,9 @@ one-line reason. Silent debt is not acceptable; visible, tracked debt is.
 
 Then run `make docs` to regenerate the tables above, `uv run --frozen
 oees-agents update . --content-dir .` to regenerate this repository's own
-`AGENTS.md` block, and `make check` before opening a PR; `make check` fails
-until both are current. Commits stand alone, as everywhere else.
+`AGENTS.md` block and `.claude/` files, and `make check` before opening a
+PR; `make check` fails until both are current. Commits stand alone, as
+everywhere else.
 
 To make a release, increase `version` in `pyproject.toml`. Then push a
 matching `v*` tag on `main`. The tag starts `.github/workflows/release.yml`,
