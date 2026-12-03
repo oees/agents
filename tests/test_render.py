@@ -8,7 +8,7 @@ import pytest
 from oees_agents.blocks import splice
 from oees_agents.content import load_content
 from oees_agents.context import context_block
-from oees_agents.manifest import Extras, Manifest, Project
+from oees_agents.manifest import Extras, Manifest, Project, Target
 from oees_agents.output import ManagedBlock, Output, RenderError, merge_outputs
 from oees_agents.render import render
 
@@ -94,6 +94,62 @@ def test_merging_outputs_refuses_two_owners_for_one_path() -> None:
         merge_outputs([one, two])
 
 
+def test_merging_outputs_refuses_two_different_blocks_for_one_path() -> None:
+    one = Output(blocks={"a.md": ManagedBlock(body="x", placement="bottom")})
+    two = Output(blocks={"a.md": ManagedBlock(body="y", placement="bottom")})
+
+    with pytest.raises(RenderError, match=r"a\.md"):
+        merge_outputs([one, two])
+
+
+def test_merging_outputs_keeps_one_copy_of_a_block_two_targets_share() -> None:
+    shared = ManagedBlock(body="x", placement="bottom")
+
+    merged = merge_outputs([Output(blocks={"a.md": shared}), Output(blocks={"a.md": shared})])
+
+    assert merged.blocks == {"a.md": shared}
+
+
+def test_merging_outputs_keeps_one_copy_of_a_file_two_targets_share() -> None:
+    merged = merge_outputs([Output(files={"a.md": b"1"}), Output(files={"a.md": b"1"})])
+
+    assert merged.files == {"a.md": b"1"}
+
+
+def test_merging_outputs_refuses_two_different_files_for_one_path() -> None:
+    with pytest.raises(RenderError, match=r"a\.md"):
+        merge_outputs([Output(files={"a.md": b"1"}), Output(files={"a.md": b"2"})])
+
+
+def test_merging_outputs_refuses_a_shared_path_with_different_advice() -> None:
+    one = Output(files={"a.json": b"{}"}, optional={"a.json": "Add this to yours."})
+    two = Output(files={"a.json": b"{}"})
+
+    with pytest.raises(RenderError, match=r"a\.json"):
+        merge_outputs([one, two])
+
+
+def test_merging_outputs_requires_every_path_that_one_target_requires() -> None:
+    one = Output(
+        blocks={"a.md": ManagedBlock(body="x", placement="top")}, required=frozenset({"a.md"})
+    )
+    two = Output(files={"b.md": b"1"}, required=frozenset({"b.md"}))
+
+    assert merge_outputs([one, two]).required == {"a.md", "b.md"}
+
+
+@pytest.mark.parametrize("targets", [("claude",), ("claude", "codex")])
+def test_claude_code_gets_the_same_agents_md_block_as_codex(
+    content_root: Path, targets: tuple[Target, ...]
+) -> None:
+    content = load_content(content_root)
+
+    rendered = render(manifest(targets=targets), content, IN_PROJECT)
+    codex_only = render(manifest(targets=("codex",)), content, IN_PROJECT)
+
+    assert rendered.blocks["AGENTS.md"] == codex_only.blocks["AGENTS.md"]
+
+
 def test_all_three_targets_render_together(content_root: Path) -> None:
     rendered = render(
         manifest(targets=("claude", "cursor", "codex")), load_content(content_root), IN_PROJECT
@@ -115,7 +171,7 @@ def test_this_repositorys_content_renders_every_target_with_resolvable_imports()
 
     rendered = render(everything, content, IN_PROJECT)
 
-    paths = set(rendered.files)
+    paths = rendered.paths
     sources = {
         **{path: data.decode() for path, data in rendered.files.items() if path.endswith(".md")},
         ".claude/CLAUDE.md": rendered.blocks[".claude/CLAUDE.md"].body,

@@ -38,10 +38,14 @@ class Output:
     advice for a user who keeps theirs ("" when there is none)."""
     notes: Mapping[str, str] = field(default_factory=dict)
     """What to tell the user when a file is written, such as a step it needs."""
+    required: frozenset[str] = frozenset()
+    """Paths the rest of the render depends on, such as an AGENTS.md that a
+    CLAUDE.md imports. If the writer must leave one untouched, it writes nothing."""
 
     def __post_init__(self) -> None:
         for name in ("files", "blocks", "optional", "notes"):
             object.__setattr__(self, name, _frozen(getattr(self, name)))
+        object.__setattr__(self, "required", frozenset(self.required))
 
     @property
     def paths(self) -> set[str]:
@@ -53,12 +57,25 @@ def merge_outputs(outputs: Iterable[Output]) -> Output:
     blocks: dict[str, ManagedBlock] = {}
     optional: dict[str, str] = {}
     notes: dict[str, str] = {}
+    required: set[str] = set()
     for output in outputs:
         for path in output.paths:
-            if path in files or path in blocks:
-                raise RenderError(f"{path} is rendered by more than one target")
+            # Targets may share a path only when they render it identically
+            # (claude and codex both render AGENTS.md).
+            ours = _render_of(path, files, blocks, optional, notes)
+            theirs = _render_of(path, output.files, output.blocks, output.optional, output.notes)
+            if (path in files or path in blocks) and ours != theirs:
+                raise RenderError(f"{path} is rendered differently by more than one target")
         files.update(output.files)
         blocks.update(output.blocks)
         optional.update(output.optional)
         notes.update(output.notes)
-    return Output(files=files, blocks=blocks, optional=optional, notes=notes)
+        required.update(output.required)
+    return Output(
+        files=files, blocks=blocks, optional=optional, notes=notes, required=frozenset(required)
+    )
+
+
+def _render_of(path: str, *tables: Mapping[str, object]) -> tuple[object, ...]:
+    """Everything one render says about `path`."""
+    return tuple(table.get(path) for table in tables)

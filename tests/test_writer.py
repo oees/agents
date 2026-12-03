@@ -422,3 +422,42 @@ def test_the_lock_records_the_same_block_hash_on_every_platform(tmp_path: Path) 
         sync(linux, output({}, AGENTS_md=RULES)).lock
         == sync(windows, output({}, AGENTS_md=RULES)).lock
     )
+
+
+def test_a_refused_required_path_stops_every_write(tmp_path: Path) -> None:
+    notes = tmp_path / "notes.md"
+    notes.write_text("Our notes.\n")
+    (tmp_path / "AGENTS.md").symlink_to(notes)
+    render = Output(
+        files={"a.md": b"a\n"},
+        blocks={"AGENTS.md": RULES},
+        required=frozenset({"AGENTS.md"}),
+    )
+
+    pending = plan(tmp_path, render, None)
+
+    with pytest.raises(WriterError, match=r"AGENTS\.md: is a symlink"):
+        apply(tmp_path, pending)
+    assert not (tmp_path / "a.md").exists()
+    assert not (tmp_path / LOCK_NAME).exists()
+    assert notes.read_text() == "Our notes.\n"
+
+
+def test_an_edited_required_block_stops_every_write_until_forced(tmp_path: Path) -> None:
+    required = frozenset({"AGENTS.md"})
+    sync(tmp_path, Output(blocks={"AGENTS.md": RULES}, required=required))
+    path = tmp_path / "AGENTS.md"
+    path.write_text(path.read_text().replace("v1", "edited"))
+    newer = Output(
+        files={"a.md": b"a\n"},
+        blocks={"AGENTS.md": ManagedBlock(body="Shared rules v2.\n", placement="bottom")},
+        required=required,
+    )
+
+    with pytest.raises(WriterError, match=r"AGENTS\.md"):
+        sync(tmp_path, newer)
+    assert not (tmp_path / "a.md").exists()
+
+    sync(tmp_path, newer, force=True)
+    assert "Shared rules v2." in path.read_text()
+    assert (tmp_path / "a.md").read_bytes() == b"a\n"

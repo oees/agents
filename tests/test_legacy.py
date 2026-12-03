@@ -363,7 +363,7 @@ def test_migrate_refuses_a_file_that_changed_since_detection(
     assert files_under(project) == files_under(FIXTURE)
 
 
-def test_migrating_then_writing_conflicts_only_on_what_the_project_edited(
+def test_migrating_then_writing_leaves_an_edited_legacy_rule_to_the_project(
     project: Path, content: Content
 ) -> None:
     edited = project / ".claude/rules/tdd.md"
@@ -375,7 +375,8 @@ def test_migrating_then_writing_conflicts_only_on_what_the_project_edited(
     manifest = replace(legacy_manifest(install, source="local"), project=PROJECT)
     result = sync(project, render(manifest, content, IN_PROJECT))
 
-    assert [conflict.path for conflict in result.conflicts] == [".claude/rules/tdd.md"]
+    assert result.conflicts == ()
+    assert "<!-- Source: content/defaults/tdd.md -->" in (project / "AGENTS.md").read_text()
     assert edited.read_text().endswith("Our own addition.\n")
     assert set(install.removable) & set(result.writes)
     claude_md = (project / CLAUDE_MD).read_bytes()
