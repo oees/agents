@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from oees_agents import agents_md
 from oees_agents.blocks import splice
 from oees_agents.content import load_content
 from oees_agents.context import context_block
@@ -12,7 +13,7 @@ from oees_agents.manifest import Extras, Manifest, Project, Target
 from oees_agents.output import ManagedBlock, Output, RenderError, merge_outputs
 from oees_agents.render import render
 
-from conftest import IN_PROJECT, PROJECT
+from conftest import CONTEXT_BEGIN, IN_PROJECT, PROJECT
 
 KITS = ("django-drf", "htmx-alpine")
 
@@ -156,8 +157,42 @@ def test_all_three_targets_render_together(content_root: Path) -> None:
     )
 
     assert {".claude/CLAUDE.md", "AGENTS.md"} <= set(rendered.blocks)
-    assert ".cursor/rules/00-project-context.mdc" in rendered.files
+    assert ".cursor/rules/django-drf.mdc" in rendered.files
     assert ".claude/settings.json" in rendered.files
+
+
+@pytest.mark.parametrize("target", ["claude", "cursor", "codex"])
+def test_agents_md_targets_are_the_targets_that_write_the_block(
+    content_root: Path, target: Target
+) -> None:
+    rendered = render(manifest(targets=(target,)), load_content(content_root), IN_PROJECT)
+
+    assert ("AGENTS.md" in rendered.blocks) == (target in agents_md.TARGETS)
+
+
+@pytest.mark.parametrize(
+    "targets",
+    [("cursor",), ("claude", "cursor"), ("codex", "cursor"), ("claude", "cursor", "codex")],
+)
+def test_cursor_reads_the_context_and_each_rule_once(
+    content_root: Path, targets: tuple[Target, ...]
+) -> None:
+    content = load_content(content_root)
+    rendered = render(manifest(targets=targets), content, IN_PROJECT)
+
+    # Cursor reads the root AGENTS.md and every rule that always applies.
+    read = [
+        data.decode()
+        for path, data in rendered.files.items()
+        if path.startswith(".cursor/rules/") and b"\nalwaysApply: true\n" in data
+    ]
+    if "AGENTS.md" in rendered.blocks:
+        read.append(splice(None, rendered.blocks["AGENTS.md"]).decode())
+    text = "\n".join(read)
+
+    assert text.count(CONTEXT_BEGIN) == 1
+    for document in content.rules(("tdd", "git")):
+        assert text.count(document.body.strip()) == 1, document.name
 
 
 def test_this_repositorys_content_renders_every_target_with_resolvable_imports() -> None:

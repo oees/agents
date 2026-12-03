@@ -153,7 +153,7 @@ Calibrate every judgement call to this context. Never assume the code is a throw
 <!-- END OEES PROJECT CONTEXT -->
 ```
 
-It opens the managed block at the bottom of `AGENTS.md`, and is `.cursor/rules/00-project-context.mdc` for Cursor. Claude Code reads the same block: in a project, the managed block of `.claude/CLAUDE.md` holds only the import `@../AGENTS.md`. Those managed blocks sit between `<!-- BEGIN OEES SHARED RULES -->` and `<!-- END OEES SHARED RULES -->`; text you write outside them is preserved byte for byte, with its line endings.
+It opens the managed block at the bottom of `AGENTS.md`. Claude Code and Cursor read the same block. In a project, the managed block of `.claude/CLAUDE.md` holds only the import `@../AGENTS.md`, and Cursor reads `AGENTS.md` by itself. If `cursor` is the only target, there is no `AGENTS.md`, and the context block is `.cursor/rules/00-project-context.mdc`. Those managed blocks sit between `<!-- BEGIN OEES SHARED RULES -->` and `<!-- END OEES SHARED RULES -->`; text you write outside them is preserved byte for byte, with its line endings.
 
 ## What you get
 
@@ -280,8 +280,8 @@ AGENTS.md                     the same managed block as for codex
 
 cursor:
 .cursor/rules/
-  00-project-context.mdc      context block, always applied
-  <conduct and defaults>.mdc  always applied
+  00-project-context.mdc      context block, always applied; only if cursor is the only target
+  <conduct and defaults>.mdc  always applied; only if cursor is the only target
   <pattern skills, kits>.mdc  attached by file glob
   <other skills>.mdc          agent-requested, by description
 
@@ -354,7 +354,7 @@ Your own files at the same paths are not proof.
 
 **What `init` keeps from it.** When `init` finds an old install, it takes the targets, kept defaults and commands from what is present. Kits and subagents start off. To turn them on, pass `--kit` or `--subagents`. So `init` asks only the project-context questions.
 
-**What `init` removes.** `init` removes each old file whose bytes match a version that this repository once shipped at that path. It keeps the old files that you edited and lists them, so that you can decide. Claude Code still loads a kept file in `.claude/rules/`, next to the rules in `AGENTS.md`. In the old `.claude/CLAUDE.md`, `init` removes only the `@rules/` imports. Every other line stays.
+**What `init` removes.** `init` removes each old file whose bytes match a version that this repository once shipped at that path. It keeps the old files that you edited and lists them, so that you can decide. Claude Code still loads a kept file in `.claude/rules/`, and Cursor a kept file in `.cursor/rules/`, next to the rules in `AGENTS.md`. In the old `.claude/CLAUDE.md`, `init` removes only the `@rules/` imports. Every other line stays.
 
 ## Claude Code notes
 
@@ -363,6 +363,15 @@ In a project, `.claude/CLAUDE.md` holds only the import `@../AGENTS.md`. The [Cl
 - Claude Code also reads your own text in `AGENTS.md`. It treats an `@path` line in that text as an import.
 - Claude Code asks once before it loads an import from outside the directory where you start it. If you start Claude Code in a subdirectory, approve the import of `AGENTS.md`. If you decline, Claude Code loads no shared rules in that project.
 - Claude Code v2.1.277 and later can read `AGENTS.md` without an import, but only where no `CLAUDE.md` exists. The import never makes Claude Code read the file twice.
+
+## Cursor notes
+
+Cursor [reads `AGENTS.md` in the project root](https://cursor.com/docs/rules). So the CLI gives Cursor each rule from one place only:
+
+- If the targets include `claude` or `codex`, Cursor reads the project context, conduct and the kept defaults from the managed block in `AGENTS.md`. Then `.cursor/rules/` holds only the skills and kits.
+- If `cursor` is the only target, `.cursor/rules/` also holds the project context, conduct and the kept defaults, as always-applied rules.
+
+When you add `claude` or `codex` to the targets, `update` removes the always-applied `.mdc` files that the lock owns. If you edited one of them, `update` keeps it and lists it as a conflict. Then Cursor reads that rule two times. Delete the file, or run `update --force`.
 
 ## Codex notes
 

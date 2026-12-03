@@ -3,11 +3,15 @@
 Conduct, enabled defaults and the project context always apply. Pattern skills and
 kits with known globs attach to matching files; every other skill is agent-requested,
 picked by its description the way Claude Code picks a skill.
+
+Cursor also reads the root AGENTS.md. If another target writes the shared block
+there, the context and the rules come only from that block, not from an `.mdc` too.
 """
 
 import json
 from types import MappingProxyType
 
+from oees_agents import agents_md
 from oees_agents.content import Content, Document
 from oees_agents.context import context_block
 from oees_agents.manifest import Manifest
@@ -32,14 +36,18 @@ def render(manifest: Manifest, content: Content, layout: Layout) -> Output:
             raise RenderError(f"{path} is rendered from more than one source")
         files[path] = _mdc(description, body, globs, always_apply=always).encode("utf-8")
 
-    project = manifest.project
-    if project is not None:
-        description = f"Project context for {project.name}: who depends on it and how careful to be"
-        block = context_block(project, manifest.kits, content.context_template)
-        add(CONTEXT_RULE, description, block, always=True)
-    for document in content.rules(manifest.defaults):
-        description = document.description or f"{document.name} rules"
-        add(document.name, description, _body(document), always=True)
+    # Without the shared AGENTS.md block, the context and the rules always apply.
+    if agents_md.TARGETS.isdisjoint(manifest.targets):
+        project = manifest.project
+        if project is not None:
+            description = (
+                f"Project context for {project.name}: who depends on it and how careful to be"
+            )
+            block = context_block(project, manifest.kits, content.context_template)
+            add(CONTEXT_RULE, description, block, always=True)
+        for document in content.rules(manifest.defaults):
+            description = document.description or f"{document.name} rules"
+            add(document.name, description, _body(document), always=True)
     for name, skill in content.skills.items():
         if name not in SUBAGENT_ONLY_SKILLS:
             globs = PATTERN_GLOBS.get(name, ())

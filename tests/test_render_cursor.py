@@ -238,6 +238,22 @@ def test_a_kit_rule_points_at_the_installed_templates_with_claude(content_root: 
     assert "`.claude/skills/django-drf/templates/`" in body
 
 
+@pytest.mark.parametrize(
+    "targets", [("claude", "cursor"), ("codex", "cursor"), ("claude", "cursor", "codex")]
+)
+def test_with_agents_md_cursor_gets_only_the_rules_that_do_not_always_apply(
+    content_root: Path, targets: tuple[str, ...]
+) -> None:
+    cursor_only = rendered(content_root)
+    on_request = {path for path, mdc in cursor_only.items() if "alwaysApply: false" in mdc}
+
+    files = rendered(content_root, targets=targets)
+
+    assert set(files) == on_request
+    assert CONTEXT_FILE not in files
+    assert f"{RULES}/django-drf.mdc" in files
+
+
 def test_a_kit_rule_from_a_local_checkout_points_at_main(content_root: Path) -> None:
     _, body = rule(rendered(content_root, targets=("cursor",), source="local"), "django-drf")
 
