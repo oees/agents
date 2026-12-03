@@ -65,5 +65,8 @@
       "Bash(git rebase --interactive*)",
       "Bash(git filter-branch*)"
     ]
-  }
+  },
+  "claudeMdExcludes": [
+    "**/rules/oees-agents/**"
+  ]
 }

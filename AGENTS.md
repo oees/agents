@@ -1,23 +1,7 @@
 # Working on the shared agents configuration
 
-Read `CONTRIBUTING.md` and `README.md` before changing this repository.
-Canonical rules live in `content/conduct/` (always on) and `content/defaults/`
-(opt-out); Python and TypeScript pattern skills live in `skills/`; the
-installer is the `oees-agents` CLI in `src/oees_agents/`. Edit those sources
-instead of generated output.
-
-After changing `content/`, regenerate the shared block below from this
-repository's own `.oees-agents.toml`:
-
-```bash
-uv run --frozen oees-agents update . --content-dir .
-```
-
-Run `make check` before handing over changes. It runs ruff, mypy, pytest
-(including the content lint tests) and `oees-agents check`
-against this repository's own manifest.
-Codex must run these commands explicitly.
-
+Read `CONTRIBUTING.md` and `README.md` before you change this repository.
+Edit the sources in `content/`, `skills/`, `commands/` and `src/`, not the generated output.
 
 <!-- BEGIN OEES SHARED RULES -->
 
