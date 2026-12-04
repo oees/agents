@@ -189,6 +189,20 @@ def test_init_writes_nothing_when_agents_md_is_a_symlink(project: Path, content_
     assert (project / "CLAUDE.md").read_text() == "# Our notes\n"
 
 
+def test_init_writes_nothing_for_cursor_beside_codex_when_agents_md_is_a_symlink(
+    project: Path, content_root: Path
+) -> None:
+    (project / "notes.md").write_text("# Our notes\n")
+    (project / "AGENTS.md").symlink_to("notes.md")
+
+    result = init(project, content_root, "--target", "cursor", "--target", "codex")
+
+    assert result.exit_code == 1
+    assert "AGENTS.md: is a symlink" in result.stderr
+    assert not (project / ".cursor").exists()
+    assert not (project / MANIFEST_NAME).exists()
+
+
 V1_CLAUDE_MD = ManagedBlock(
     body="## Shared engineering rules\nClaude Code loads each rule from the `rules/` directory.\n",
     placement="top",

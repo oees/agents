@@ -12,7 +12,7 @@ uvx --from git+https://github.com/oees/agents@main oees-agents init
 
 `uvx` runs the CLI in a temporary environment. It installs nothing in the project and nothing globally.
 
-Then commit the result. Claude Code and Codex both need `AGENTS.md`. Add `.claude/` only for Claude Code, and `.cursor/` only for Cursor:
+Then commit the result. Claude Code and Codex both need `AGENTS.md`, and so does Cursor with the claude or codex target. Add `.claude/` only for Claude Code, and `.cursor/` only for Cursor:
 
 ```bash
 git add .oees-agents.toml .oees-agents.lock AGENTS.md .claude/ .cursor/
@@ -153,7 +153,7 @@ Calibrate every judgement call to this context. Never assume the code is a throw
 <!-- END OEES PROJECT CONTEXT -->
 ```
 
-It opens the managed block at the bottom of `AGENTS.md`, and is `.cursor/rules/00-project-context.mdc` for Cursor. Claude Code reads the same block: in a project, the managed block of `.claude/CLAUDE.md` holds only the import `@../AGENTS.md`. Those managed blocks sit between `<!-- BEGIN OEES SHARED RULES -->` and `<!-- END OEES SHARED RULES -->`; text you write outside them is preserved byte for byte, with its line endings.
+It opens the managed block at the bottom of `AGENTS.md`. Cursor also reads that block. Without the claude or codex target, Cursor gets the context in `.cursor/rules/00-project-context.mdc`. Claude Code reads the same block: in a project, the managed block of `.claude/CLAUDE.md` holds only the import `@../AGENTS.md`. Those managed blocks sit between `<!-- BEGIN OEES SHARED RULES -->` and `<!-- END OEES SHARED RULES -->`; text you write outside them is preserved byte for byte, with its line endings.
 
 ## What you get
 
@@ -280,14 +280,16 @@ AGENTS.md                     the same managed block as for codex
 
 cursor:
 .cursor/rules/
-  00-project-context.mdc      context block, always applied
-  <conduct and defaults>.mdc  always applied
+  00-project-context.mdc      context block, always applied; only without the claude or codex target
+  <conduct and defaults>.mdc  always applied; only without the claude or codex target
   <pattern skills, kits>.mdc  attached by file glob
   <other skills>.mdc          agent-requested, by description
 
 codex:
 AGENTS.md                     managed block at the bottom: context, then conduct and kept defaults in full
 ```
+
+Cursor reads the root `AGENTS.md` too. With the claude or codex target, Cursor gets the context and the rules only from there. Then `.cursor/rules/` holds only the skills and kits, and Cursor reads each rule once.
 
 A machine install writes no `AGENTS.md`. It writes the Claude Code tree under `~/.claude/`, with a short header in `CLAUDE.md` and one file per rule in `rules/oees-agents/`. It also writes the Codex rules and session hook under `~/.codex/`, and the manifest and lock into your home directory. See [This project or the whole machine](#this-project-or-the-whole-machine).
 
@@ -307,9 +309,9 @@ oees-agents update --machine
 
 `update` refuses symlinks and malformed markers, even with `--force`. Review the diff and commit it.
 
-In a project, Claude Code reads its rules through two managed blocks: the import in `.claude/CLAUDE.md` and the rules in `AGENTS.md`. If `update` must leave either block untouched, it writes nothing and exits with an error. Fix the file, or pass `--force` for a hand edit, then run `update` again. `init` does the same, and then it also keeps the files of an old install.
+In a project, Claude Code reads its rules through two managed blocks: the import in `.claude/CLAUDE.md` and the rules in `AGENTS.md`. With the claude or codex target, Cursor also reads its rules from `AGENTS.md`. If `update` must leave one of these blocks untouched, it writes nothing and exits with an error. Fix the file, or pass `--force` for a hand edit, then run `update` again. `init` does the same, and then it also keeps the files of an old install.
 
-**From 1.0.0.** Version 1.0.0 wrote one file per rule in `.claude/rules/`. `update` removes those files and writes the import. If you edited a rule file, `update` keeps it and lists it. Claude Code still loads a kept file, next to the rules in `AGENTS.md`. Move your edits to your own text in `AGENTS.md`, then delete the file. `--force` deletes the file with your edits.
+**From 1.0.0.** Version 1.0.0 wrote one file per rule in `.claude/rules/`. `update` removes those files and writes the import. If you edited a rule file, `update` keeps it and lists it. Claude Code still loads a kept file, next to the rules in `AGENTS.md`. Move your edits to your own text in `AGENTS.md`, then delete the file. `--force` deletes the file with your edits. For Cursor with the claude or codex target, `update` also removes the always-applied files in `.cursor/rules/`, because Cursor reads those rules from `AGENTS.md`. If you edited one of them, `update` keeps it and lists it, and Cursor reads that rule two times. Move your edits to your own text in `AGENTS.md`, then delete the file.
 
 ## Checking
 

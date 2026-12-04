@@ -6,7 +6,7 @@ import pytest
 
 from oees_agents.content import load_content
 from oees_agents.context import context_block
-from oees_agents.manifest import Extras, Manifest
+from oees_agents.manifest import Extras, Manifest, Target
 from oees_agents.output import RenderError
 from oees_agents.profiles import KIT_GLOBS
 from oees_agents.targets.cursor import render
@@ -69,6 +69,31 @@ def test_the_project_context_rule_always_applies_and_holds_the_block_once(
 
 def test_there_is_no_project_context_rule_without_a_project(content_root: Path) -> None:
     assert CONTEXT_FILE not in rendered(content_root, project=None)
+
+
+@pytest.mark.parametrize("shared", [("claude",), ("codex",), ("claude", "codex")])
+def test_beside_a_shared_agents_md_cursor_keeps_only_the_files_that_do_not_always_apply(
+    content_root: Path, shared: tuple[Target, ...]
+) -> None:
+    alone = rendered(content_root)
+    not_always = {path for path, mdc in alone.items() if split(mdc)[0]["alwaysApply"] == "false"}
+
+    files = rendered(content_root, targets=("cursor", *shared))
+
+    assert set(files) == not_always
+
+
+@pytest.mark.parametrize("shared", [("claude",), ("codex",), ("claude", "codex")])
+def test_beside_a_shared_agents_md_cursor_requires_it(
+    content_root: Path, shared: tuple[Target, ...]
+) -> None:
+    output = render(manifest(targets=("cursor", *shared)), load_content(content_root), IN_PROJECT)
+
+    assert output.required == {"AGENTS.md"}
+
+
+def test_cursor_alone_requires_nothing(content_root: Path) -> None:
+    assert render(manifest(), load_content(content_root), IN_PROJECT).required == frozenset()
 
 
 @pytest.mark.parametrize(
