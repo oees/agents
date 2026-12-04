@@ -279,6 +279,7 @@ def test_a_symlinked_parent_directory_is_refused(tmp_path: Path) -> None:
     result = sync(project, output(), force=True)
 
     assert [conflict.path for conflict in result.conflicts] == [".claude/rules/tdd.md"]
+    assert "replace it with a regular directory" in result.conflicts[0].reason
     assert list(outside.iterdir()) == []
 
 
