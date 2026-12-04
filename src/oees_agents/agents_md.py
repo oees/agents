@@ -1,9 +1,10 @@
-"""The shared AGENTS.md block: Codex reads it, and a project's CLAUDE.md imports it.
+"""The shared-rules block in AGENTS.md, which Codex and Cursor read.
 
 Codex reads AGENTS.md as plain text and resolves no imports, so the block
-embeds the project context and the full body of every rule it applies. Claude
-Code and Codex render the same block, so both tools read the same text. Cursor
-also reads the root AGENTS.md.
+embeds the project context and the full body of every rule it applies. The
+claude and codex targets render the same block. The claude target also writes
+the same text, without the note about your own instructions, to
+.claude/rules/oees-agents.md. So Claude Code, Codex and Cursor read the same rules.
 """
 
 from collections.abc import Iterable

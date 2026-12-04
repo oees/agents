@@ -12,7 +12,7 @@ uvx --from git+https://github.com/oees/agents@main oees-agents init
 
 `uvx` runs the CLI in a temporary environment. It installs nothing in the project and nothing globally.
 
-Then commit the result. Claude Code and Codex both need `AGENTS.md`, and so does Cursor with the claude or codex target. Add `.claude/` only for Claude Code, and `.cursor/` only for Cursor:
+Then commit the result. The claude and codex targets both write `AGENTS.md`. Codex reads it, and so does Cursor with the claude or codex target. Add `.claude/` only for Claude Code, and `.cursor/` only for Cursor:
 
 ```bash
 git add .oees-agents.toml .oees-agents.lock AGENTS.md .claude/ .cursor/
@@ -153,7 +153,7 @@ Calibrate every judgement call to this context. Never assume the code is a throw
 <!-- END OEES PROJECT CONTEXT -->
 ```
 
-It opens the managed block at the bottom of `AGENTS.md`. Cursor also reads that block. Without the claude or codex target, Cursor gets the context in `.cursor/rules/00-project-context.mdc`. Claude Code reads the same block: in a project, the managed block of `.claude/CLAUDE.md` holds only the import `@../AGENTS.md`. Those managed blocks sit between `<!-- BEGIN OEES SHARED RULES -->` and `<!-- END OEES SHARED RULES -->`; text you write outside them is preserved byte for byte, with its line endings.
+It opens the managed block at the bottom of `AGENTS.md`. Cursor also reads that block. Without the claude or codex target, Cursor gets the context in `.cursor/rules/00-project-context.mdc`. Claude Code reads the same context from `.claude/rules/oees-agents.md`. The managed blocks in `AGENTS.md` and `.claude/CLAUDE.md` sit between `<!-- BEGIN OEES SHARED RULES -->` and `<!-- END OEES SHARED RULES -->`; text you write outside them is preserved byte for byte, with its line endings.
 
 ## What you get
 
@@ -270,9 +270,10 @@ If the project already has a `.claude/settings.json` that the CLI did not write,
 .oees-agents.lock             what the CLI owns, with hashes
 
 claude:
-AGENTS.md                     the same managed block as for codex
+AGENTS.md                     the same managed block as for codex, for Cursor and other tools
 .claude/
-  CLAUDE.md                   managed block at the top: only @../AGENTS.md
+  CLAUDE.md                   managed block at the top: where the rules are
+  rules/oees-agents.md        the context and the rules of the shared-rules block in AGENTS.md
   skills/                     every skill, enabled kits with templates/; reviewing only with subagents
   commands/                   slash commands, unless extras.commands = false
   agents/                     core, or core and extended, subagents
@@ -309,9 +310,9 @@ oees-agents update --machine
 
 `update` refuses symlinks and malformed markers, even with `--force`. Replace a symlinked file with a regular file, and a symlinked directory with a regular directory. After `update`, review the diff and commit it.
 
-In a project, Claude Code reads its rules through two managed blocks: the import in `.claude/CLAUDE.md` and the rules in `AGENTS.md`. With the claude or codex target, Cursor also reads its rules from `AGENTS.md`. If `update` must leave one of these blocks untouched, it writes nothing and exits with an error. Fix the file, or pass `--force` for a hand edit, then run `update` again. `init` does the same, and then it also keeps the files of an old install.
+In a project, Claude Code reads its rules from `.claude/rules/oees-agents.md`. With the claude or codex target, Cursor reads its rules from `AGENTS.md`. If `update` must leave one of these files untouched, it writes nothing and exits with an error. Fix the file, or pass `--force` for a hand edit, then run `update` again. `init` does the same, and then it also keeps the files of an old install.
 
-**From 1.0.0.** Version 1.0.0 wrote one file per rule in `.claude/rules/`. `update` removes those files and writes the import. If you edited a rule file, `update` keeps it and lists it. Claude Code still loads a kept file, next to the rules in `AGENTS.md`. Move your edits to your own text in `AGENTS.md`, then delete the file. `--force` deletes the file with your edits. For Cursor with the claude or codex target, `update` also removes the always-applied files in `.cursor/rules/`, because Cursor reads those rules from `AGENTS.md`. If you edited one of them, `update` keeps it and lists it, and Cursor reads that rule two times. Move your edits to your own text in `AGENTS.md`, then delete the file.
+**From 1.0.0.** Version 1.0.0 wrote one file per rule in `.claude/rules/`. `update` removes those files and writes `.claude/rules/oees-agents.md`. If you edited a rule file, `update` keeps it and lists it. Claude Code still loads a kept file, so it reads that rule two times. Move your edits to your own text in a `CLAUDE.md`, outside the managed block. Then delete the file. `--force` deletes the file with your edits. For Cursor with the claude or codex target, `update` also removes the always-applied files in `.cursor/rules/`, because Cursor reads those rules from `AGENTS.md`. If you edited one of them, `update` keeps it and lists it, and Cursor reads that rule two times. Move your edits to your own text in `AGENTS.md`, then delete the file.
 
 ## Checking
 
@@ -356,15 +357,16 @@ Your own files at the same paths are not proof.
 
 **What `init` keeps from it.** When `init` finds an old install, it takes the targets, kept defaults and commands from what is present. Kits and subagents start off. To turn them on, pass `--kit` or `--subagents`. So `init` asks only the project-context questions.
 
-**What `init` removes.** `init` removes each old file whose bytes match a version that this repository once shipped at that path. It keeps the old files that you edited and lists them, so that you can decide. Claude Code still loads a kept file in `.claude/rules/`, next to the rules in `AGENTS.md`. In the old `.claude/CLAUDE.md`, `init` removes only the `@rules/` imports. Every other line stays.
+**What `init` removes.** `init` removes each old file whose bytes match a version that this repository once shipped at that path. It keeps the old files that you edited and lists them, so that you can decide. Claude Code still loads a kept file in `.claude/rules/`, next to `.claude/rules/oees-agents.md`. In the old `.claude/CLAUDE.md`, `init` removes only the `@rules/` imports. Every other line stays.
 
 ## Claude Code notes
 
-In a project, `.claude/CLAUDE.md` holds only the import `@../AGENTS.md`. The [Claude Code memory docs](https://code.claude.com/docs/en/memory) describe how imports load.
+In a project, `.claude/rules/oees-agents.md` holds the context and the rules of the shared-rules block in `AGENTS.md`. Claude Code loads every file in `.claude/rules/` by itself, also when you start it in a subdirectory. The [Claude Code memory docs](https://code.claude.com/docs/en/memory) describe how it loads these files.
 
-- Claude Code also reads your own text in `AGENTS.md`. It treats an `@path` line in that text as an import.
-- Claude Code asks once before it loads an import from outside the directory where you start it. If you start Claude Code in a subdirectory, approve the import of `AGENTS.md`. If you decline, Claude Code loads no shared rules in that project.
-- Claude Code v2.1.277 and later can read `AGENTS.md` without an import, but only where no `CLAUDE.md` exists. The import never makes Claude Code read the file twice.
+- The managed block of `.claude/CLAUDE.md` says where the rules are. Claude Code v2.1.277 and later reads `AGENTS.md` by itself only where no `CLAUDE.md` exists. Because `.claude/CLAUDE.md` exists, Claude Code does not read `AGENTS.md`, so it reads each rule once.
+- Claude Code also does not read your own text in `AGENTS.md`. Keep your own instructions for Claude Code in a `CLAUDE.md`, outside the managed block.
+- Do not import `AGENTS.md` from your own `CLAUDE.md`. Claude Code then reads each rule two times. Also, in a headless run that starts in a subdirectory, Claude Code does not expand that import.
+- Do not make a `CLAUDE.md` (in the root or in `.claude/`) a symlink to `AGENTS.md`. Claude Code then reads the shared-rules block through it, and each rule two times.
 
 ## Codex notes
 
