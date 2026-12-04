@@ -39,8 +39,8 @@ class Output:
     notes: Mapping[str, str] = field(default_factory=dict)
     """What to tell the user when a file is written, such as a step it needs."""
     required: frozenset[str] = frozenset()
-    """Paths the rest of the render depends on, such as an AGENTS.md that a
-    CLAUDE.md imports. If the writer must leave one untouched, it writes nothing."""
+    """Paths that a tool needs to get its rules at all, such as the rules file of
+    Claude Code. If the writer must leave one untouched, it writes nothing."""
 
     def __post_init__(self) -> None:
         for name in ("files", "blocks", "optional", "notes"):

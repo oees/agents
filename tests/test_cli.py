@@ -76,26 +76,26 @@ def test_init_with_flags_writes_the_manifest_files_and_lock(
     assert manifest.extras.subagents == "extended"
     assert (project / LOCK_NAME).is_file()
     assert (project / ".claude/skills/fastapi/SKILL.md").is_file()
-    assert not (project / ".claude/rules").exists()
-    assert "@../AGENTS.md" in (project / ".claude/CLAUDE.md").read_text()
+    assert (project / ".claude/rules/oees-agents.md").is_file()
+    assert "`rules/oees-agents.md`" in (project / ".claude/CLAUDE.md").read_text()
     agents_md = (project / "AGENTS.md").read_text()
     assert "**portal**: B2B platform" in agents_md
     assert "content/defaults/tdd.md" not in agents_md
     assert not (project / ".cursor").exists()
 
 
-def test_a_claude_only_install_writes_the_agents_md_that_claude_md_imports(
+def test_a_claude_only_install_writes_the_rules_file_and_agents_md(
     project: Path, content_root: Path
 ) -> None:
     result = init(project, content_root, "--target", "claude")
     check = invoke("check", project, "--content-dir", content_root)
 
     assert result.exit_code == 0, result.output
-    assert "@../AGENTS.md" in (project / ".claude/CLAUDE.md").read_text()
-    agents_md = (project / "AGENTS.md").read_text()
-    assert "**portal**: B2B platform" in agents_md
-    assert "<!-- Source: content/conduct/conduct.md -->" in agents_md
-    assert not (project / ".claude/rules").exists()
+    rules = (project / ".claude/rules/oees-agents.md").read_text()
+    assert "**portal**: B2B platform" in rules
+    assert "<!-- Source: content/conduct/conduct.md -->" in rules
+    assert "`rules/oees-agents.md`" in (project / ".claude/CLAUDE.md").read_text()
+    assert "<!-- Source: content/conduct/conduct.md -->" in (project / "AGENTS.md").read_text()
     assert check.exit_code == 0, check.output
 
 
@@ -176,17 +176,18 @@ def test_init_from_a_content_dir_records_local_as_source(project: Path, content_
     assert read_manifest(project / MANIFEST_NAME).source == "local"
 
 
-def test_init_writes_nothing_when_agents_md_is_a_symlink(project: Path, content_root: Path) -> None:
+def test_a_claude_install_beside_a_symlinked_agents_md_still_writes_the_rules_file(
+    project: Path, content_root: Path
+) -> None:
     (project / "CLAUDE.md").write_text("# Our notes\n")
     (project / "AGENTS.md").symlink_to("CLAUDE.md")
 
     result = init(project, content_root, "--target", "claude")
 
-    assert result.exit_code == 1
-    assert "AGENTS.md: is a symlink" in result.stderr
-    assert "replace it with a regular file" in result.stderr
-    assert not (project / ".claude").exists()
-    assert not (project / MANIFEST_NAME).exists()
+    assert result.exit_code == 0, result.output
+    assert "AGENTS.md: is a symlink" in result.stdout
+    assert (project / ".claude/rules/oees-agents.md").is_file()
+    assert (project / "AGENTS.md").is_symlink()
     assert (project / "CLAUDE.md").read_text() == "# Our notes\n"
 
 
@@ -200,6 +201,7 @@ def test_init_writes_nothing_for_cursor_beside_codex_when_agents_md_is_a_symlink
 
     assert result.exit_code == 1
     assert "AGENTS.md: is a symlink" in result.stderr
+    assert "replace it with a regular file" in result.stderr
     assert not (project / ".cursor").exists()
     assert not (project / MANIFEST_NAME).exists()
 
@@ -221,7 +223,7 @@ def v1_install(project: Path, content_root: Path) -> None:
     )
 
 
-def test_update_moves_a_v1_install_from_rule_files_to_the_agents_md_import(
+def test_update_moves_a_v1_install_from_rule_files_to_one_rules_file(
     project: Path, content_root: Path
 ) -> None:
     v1_install(project, content_root)
@@ -232,13 +234,14 @@ def test_update_moves_a_v1_install_from_rule_files_to_the_agents_md_import(
     assert result.exit_code == 0, result.output
     assert not (project / ".claude/rules/git.md").exists()
     claude_md = (project / ".claude/CLAUDE.md").read_text()
-    assert "@../AGENTS.md" in claude_md
+    assert "`rules/oees-agents.md`" in claude_md
     assert "`rules/` directory" not in claude_md
-    assert "<!-- Source: content/defaults/git.md -->" in (project / "AGENTS.md").read_text()
+    rules = (project / ".claude/rules/oees-agents.md").read_text()
+    assert "<!-- Source: content/defaults/git.md -->" in rules
     assert check.exit_code == 0, check.output
 
 
-def test_update_writes_nothing_while_the_v1_claude_md_block_is_edited(
+def test_update_keeps_an_edited_v1_claude_md_block_and_still_moves_the_rules(
     project: Path, content_root: Path
 ) -> None:
     v1_install(project, content_root)
@@ -247,10 +250,28 @@ def test_update_writes_nothing_while_the_v1_claude_md_block_is_edited(
 
     result = invoke("update", project, "--content-dir", content_root)
 
+    assert result.exit_code == 0, result.output
+    assert ".claude/CLAUDE.md: managed block modified" in result.stdout
+    assert "directory, as we like." in claude_md.read_text()
+    assert not (project / ".claude/rules/git.md").exists()
+    assert (project / ".claude/rules/oees-agents.md").is_file()
+
+
+def test_update_writes_nothing_while_the_rules_file_is_edited(
+    project: Path, content_root: Path
+) -> None:
+    init(project, content_root, "--target", "claude")
+    rules = project / ".claude/rules/oees-agents.md"
+    rules.write_text(rules.read_text() + "Our own rule.\n")
+    skill = next((project / ".claude/skills").rglob("SKILL.md"))
+    skill.unlink()
+
+    result = invoke("update", project, "--content-dir", content_root)
+
     assert result.exit_code == 1
-    assert ".claude/CLAUDE.md: managed block modified" in result.stderr
-    assert (project / ".claude/rules/git.md").read_text() == "# Git\n"
-    assert not (project / "AGENTS.md").exists()
+    assert ".claude/rules/oees-agents.md: modified since oees-agents wrote it" in result.stderr
+    assert rules.read_text().endswith("Our own rule.\n")
+    assert not skill.exists()
 
 
 def test_init_lists_files_it_would_not_overwrite(project: Path, content_root: Path) -> None:
@@ -543,12 +564,15 @@ def test_init_migrates_a_pre_manifest_install(legacy_project: Path) -> None:
     assert check.exit_code == 0, check.output
 
 
-def test_init_keeps_a_legacy_install_when_agents_md_is_a_symlink(legacy_project: Path) -> None:
+def test_init_keeps_a_legacy_install_when_agents_md_is_a_symlink_beside_cursor(
+    legacy_project: Path,
+) -> None:
     (legacy_project / "notes.md").write_text("# Notes\n")
     (legacy_project / "AGENTS.md").symlink_to("notes.md")
     rules = sorted(path.name for path in (legacy_project / ".claude/rules").iterdir())
 
-    result = init_legacy(legacy_project, "--target", "claude")
+    # Cursor beside claude reads its rules from AGENTS.md, so the symlink blocks the install.
+    result = init_legacy(legacy_project, "--target", "claude", "--target", "cursor")
 
     assert result.exit_code == 1
     assert "AGENTS.md: is a symlink" in result.stderr

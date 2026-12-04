@@ -57,7 +57,7 @@ The invariants that make this work:
 ## Adopting in a project
 
 1. Set `extras.subagents` to `core` or `extended` in `.oees-agents.toml` and run `oees-agents update`. The CLI writes the agents to `.claude/agents/`, with the `reviewing` and `code-review` skills they preload. Do not edit the generated files: `oees-agents check` reports edits.
-2. Make sure the project context block in `AGENTS.md` names the stack and the check commands (the targeted test command, the fast checks and the full checks). In the project's own instructions, also name:
+2. Make sure the project context names the stack and the check commands (the targeted test command, the fast checks and the full checks). The CLI generates the context from the `[project]` table of `.oees-agents.toml`. In the project's own `CLAUDE.md`, also name:
    - **Protected changes:** which changes are routine, which are sensitive and need the scope confirmed first (auth, security settings, PII, migrations, data imports, dependencies, infrastructure), and which need explicit authorisation and human review (CI, check configuration, hooks, agent configuration, instruction files, CODEOWNERS).
    - **Requirements:** where accepted requirements live, such as specs, tickets or a requirements record.
    - **Docs conventions:** owning files, decision labels, the link check.
