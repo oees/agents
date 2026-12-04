@@ -184,6 +184,7 @@ def test_init_writes_nothing_when_agents_md_is_a_symlink(project: Path, content_
 
     assert result.exit_code == 1
     assert "AGENTS.md: is a symlink" in result.stderr
+    assert "replace it with a regular file" in result.stderr
     assert not (project / ".claude").exists()
     assert not (project / MANIFEST_NAME).exists()
     assert (project / "CLAUDE.md").read_text() == "# Our notes\n"

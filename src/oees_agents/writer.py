@@ -265,9 +265,9 @@ class _Builder:
         target = self.root / path
         for parent in [*reversed(PurePosixPath(path).parents)][1:]:
             if (self.root / parent).is_symlink():
-                raise _Refused(f"{parent} is a symlink; refusing to follow it")
+                raise _Refused(f"{parent} is a symlink; replace it with a regular directory")
         if target.is_symlink() or (target.exists() and not target.is_file()):
-            raise _Refused("is a symlink or not a regular file; refusing it")
+            raise _Refused("is a symlink or not a regular file; replace it with a regular file")
         return target.read_bytes() if target.exists() else None
 
 

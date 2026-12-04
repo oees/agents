@@ -307,7 +307,7 @@ oees-agents update --machine
 
 `update` removes the files that the CLI wrote before and that the new render no longer produces. So when you disable a kit, `update` removes its files. `update` never overwrites a file or managed block whose hash differs from the lock, unless you pass `--force`. A different hash means that someone edited it. `update` also never overwrites a file that the CLI did not write, unless you pass `--force`. Instead, `update` lists each such file and leaves it unchanged.
 
-`update` refuses symlinks and malformed markers, even with `--force`. Review the diff and commit it.
+`update` refuses symlinks and malformed markers, even with `--force`. Replace a symlinked file with a regular file, and a symlinked directory with a regular directory. After `update`, review the diff and commit it.
 
 In a project, Claude Code reads its rules through two managed blocks: the import in `.claude/CLAUDE.md` and the rules in `AGENTS.md`. With the claude or codex target, Cursor also reads its rules from `AGENTS.md`. If `update` must leave one of these blocks untouched, it writes nothing and exits with an error. Fix the file, or pass `--force` for a hand edit, then run `update` again. `init` does the same, and then it also keeps the files of an old install.
 
