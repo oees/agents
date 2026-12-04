@@ -3,11 +3,18 @@
 Conduct, enabled defaults and the project context always apply. Pattern skills and
 kits with known globs attach to matching files; every other skill is agent-requested,
 picked by its description the way Claude Code picks a skill.
+
+Cursor also reads the root AGENTS.md. With the claude or codex target, the always-on
+rules and the project context are already there, so Cursor gets no rule file for
+them and reads each of them once. Cursor then depends on AGENTS.md, so the render
+marks it as required.
 """
 
 import json
+from collections.abc import Iterator
 from types import MappingProxyType
 
+from oees_agents import agents_md
 from oees_agents.content import Content, Document
 from oees_agents.context import context_block
 from oees_agents.manifest import Manifest
@@ -32,14 +39,10 @@ def render(manifest: Manifest, content: Content, layout: Layout) -> Output:
             raise RenderError(f"{path} is rendered from more than one source")
         files[path] = _mdc(description, body, globs, always_apply=always).encode("utf-8")
 
-    project = manifest.project
-    if project is not None:
-        description = f"Project context for {project.name}: who depends on it and how careful to be"
-        block = context_block(project, manifest.kits, content.context_template)
-        add(CONTEXT_RULE, description, block, always=True)
-    for document in content.rules(manifest.defaults):
-        description = document.description or f"{document.name} rules"
-        add(document.name, description, _body(document), always=True)
+    shared = agents_md.written_by(manifest.targets)
+    if not shared:
+        for name, description, body in _always_applied(manifest, content):
+            add(name, description, body, always=True)
     for name, skill in content.skills.items():
         if name not in SUBAGENT_ONLY_SKILLS:
             globs = PATTERN_GLOBS.get(name, ())
@@ -48,7 +51,24 @@ def render(manifest: Manifest, content: Content, layout: Layout) -> Output:
         kit = content.kits[name]
         body = f"{_body(kit.document)}\n{_templates_note(manifest, name)}\n"
         add(name, kit.description, body, KIT_GLOBS.get(name, ()), always=False)
-    return Output(files=MappingProxyType(dict(sorted(files.items()))))
+    return Output(
+        files=MappingProxyType(dict(sorted(files.items()))),
+        required=frozenset({agents_md.PATH}) if shared else frozenset(),
+    )
+
+
+def _always_applied(manifest: Manifest, content: Content) -> Iterator[tuple[str, str, str]]:
+    """The name, description and body of the project context and of each rule."""
+    project = manifest.project
+    if project is not None:
+        description = f"Project context for {project.name}: who depends on it and how careful to be"
+        yield (
+            CONTEXT_RULE,
+            description,
+            context_block(project, manifest.kits, content.context_template),
+        )
+    for document in content.rules(manifest.defaults):
+        yield document.name, document.description or f"{document.name} rules", _body(document)
 
 
 def _templates_note(manifest: Manifest, kit: str) -> str:

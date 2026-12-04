@@ -2,16 +2,27 @@
 
 Codex reads AGENTS.md as plain text and resolves no imports, so the block
 embeds the project context and the full body of every rule it applies. Claude
-Code and Codex render the same block, so both tools read the same text.
+Code and Codex render the same block, so both tools read the same text. Cursor
+also reads the root AGENTS.md.
 """
+
+from collections.abc import Iterable
 
 from oees_agents.content import Content, Document
 from oees_agents.context import context_block
-from oees_agents.manifest import Manifest
+from oees_agents.manifest import Manifest, Target
 from oees_agents.output import ManagedBlock
 from oees_agents.scope import Layout
 
 PATH = "AGENTS.md"
+
+_WRITERS: frozenset[Target] = frozenset({"claude", "codex"})
+
+
+def written_by(targets: Iterable[Target]) -> bool:
+    """Whether one of `targets` writes this block in a project install."""
+    return not _WRITERS.isdisjoint(targets)
+
 
 CODEX_INSTRUCTION_LIMIT = 32 * 1024
 """Codex's default combined instruction size (`project_doc_max_bytes`)."""

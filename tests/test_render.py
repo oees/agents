@@ -5,10 +5,11 @@ from pathlib import Path
 
 import pytest
 
+from oees_agents import agents_md
 from oees_agents.blocks import splice
 from oees_agents.content import load_content
 from oees_agents.context import context_block
-from oees_agents.manifest import Extras, Manifest, Project, Target
+from oees_agents.manifest import TARGETS, Extras, Manifest, Project, Target
 from oees_agents.output import ManagedBlock, Output, RenderError, merge_outputs
 from oees_agents.render import render
 
@@ -156,8 +157,38 @@ def test_all_three_targets_render_together(content_root: Path) -> None:
     )
 
     assert {".claude/CLAUDE.md", "AGENTS.md"} <= set(rendered.blocks)
-    assert ".cursor/rules/00-project-context.mdc" in rendered.files
+    assert ".cursor/rules/python-patterns.mdc" in rendered.files
     assert ".claude/settings.json" in rendered.files
+
+
+@pytest.mark.parametrize(
+    "targets", [("claude", "cursor"), ("cursor", "codex"), ("claude", "cursor", "codex")]
+)
+def test_cursor_reads_each_rule_and_the_context_once_beside_a_shared_agents_md(
+    content_root: Path, targets: tuple[Target, ...]
+) -> None:
+    content = load_content(content_root)
+    shared = manifest(targets=targets)
+
+    rendered = render(shared, content, IN_PROJECT)
+
+    # Cursor reads the root AGENTS.md and every file in .cursor/rules/.
+    cursor_reads = [rendered.blocks["AGENTS.md"].body] + [
+        data.decode() for path, data in rendered.files.items() if path.startswith(".cursor/")
+    ]
+    for document in content.rules(shared.defaults):
+        text = document.body.strip("\n")
+        assert sum(read.count(text) for read in cursor_reads) == 1, document.name
+    assert sum(read.count("BEGIN OEES PROJECT CONTEXT") for read in cursor_reads) == 1
+
+
+@pytest.mark.parametrize("target", TARGETS)
+def test_written_by_names_exactly_the_targets_that_render_agents_md(
+    content_root: Path, target: Target
+) -> None:
+    rendered = render(manifest(targets=(target,)), load_content(content_root), IN_PROJECT)
+
+    assert (agents_md.PATH in rendered.blocks) == agents_md.written_by((target,))
 
 
 def test_this_repositorys_content_renders_every_target_with_resolvable_imports() -> None:
