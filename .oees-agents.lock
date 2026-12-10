@@ -13,7 +13,7 @@ version = 1
 ".claude/commands/pr-tidy.md" = "sha256:fbc3114e965c15e4d34a739425ffc3b48510f975059737294d610c4aef38bcc1"
 ".claude/commands/shipped.md" = "sha256:33badbe1c50c6c04c23e98ede41ce335bb518b60a04b59e5f20eae3eb7913d3a"
 ".claude/commands/test.md" = "sha256:a8f5ee9430242bdc19f834f7a5d9d034d65f7c4711916514ebca688b4847409b"
-".claude/rules/oees-agents.md" = "sha256:76aff5f59a971282d1733f73547011fe9e4b3cb90f4f96bc063ea40e4e394634"
+".claude/rules/oees-agents.md" = "sha256:0db21136b4cd73640ddb97d62a3e2a905f25c5f0f11bf7e2e6330e19aa535036"
 ".claude/skills/code-review/SKILL.md" = "sha256:8b1df6a5bea3f78ed4f5a81d3f7841158d6051c0d1fda8d7bb95aab4ee386fd8"
 ".claude/skills/commit/SKILL.md" = "sha256:bae2958a4d0a490cf4cb59ddcccd088ddc52412935fa27109d281d2a77652d3e"
 ".claude/skills/personal-data/SKILL.md" = "sha256:44e772e2f65dbcc899f8dea2364cd035d033587f54690641ab9ccd8f017fa8d2"
@@ -27,4 +27,4 @@ version = 1
 
 [blocks]
 ".claude/CLAUDE.md" = "sha256:525ab69c3ab17768d0b356a8b96a31e9d0ba69c0434a593ab4813494590bea80"
-"AGENTS.md" = "sha256:f18f4efa6cf9fe1b7b8f5ebfec331dde602254d5f211bf0253f9c8d429d8c30c"
+"AGENTS.md" = "sha256:ff8293ad9fe0980ba5e58d5647cf1398e4517535557c1c74fb59e5e2ef9139ea"
