@@ -150,7 +150,11 @@ git fetch origin
 git rebase origin/<default-branch>
 ```
 
-To keep the branch current, rebase it onto the target branch. Never merge the target branch into it. After a rebase, you can force-push your own feature branch. Use `git push --force-with-lease` for this. Never force-push the default branch or rewrite its history.
+Look for new commits on the target branch before you work. Do this at the start of each session and when you resume a task. Also do it before you open or update a pull request. Run `git fetch origin`, then `git log --oneline HEAD..origin/<target-branch>`. The target branch is the base of the pull request. It is the default branch, unless the project's own instructions name another branch, for example `staging`.
+
+If there are new commits, rebase onto `origin/<target-branch>` before you change code. Commit or stash your work first. If the rebase has conflicts, run `git rebase --abort`. Then stop and tell the human. Do not push after the rebase. A force-push of a branch that is already on the remote is an externally visible action, so it needs the permission of the human (conduct rule).
+
+To keep the branch current, rebase it onto the target branch. Never merge the target branch into it. After a rebase, you can force-push your own feature branch with the human's permission. Use `git push --force-with-lease` for this. Never force-push the default branch or rewrite its history.
 
 Rebase and merge is the only merge method. Every OEES repository turns off merge commits and squash merges, with no exception for a project. Every commit lands on the default branch as you wrote it. So make each commit good in itself: one logical change that builds and passes on its own. Tidy the commits of the branch before review, not at merge time.
 

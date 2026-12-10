@@ -291,6 +291,8 @@ workers do not hot-reload.
   git fetch origin
   git rebase "$(git rev-parse --abbrev-ref origin/HEAD)"
   ```
+  Do it at the start of the day, when you resume work, and before you open
+  or update a pull request.
 - **Every change reaches the default branch through a pull request**, merged
   with Rebase and merge. No merge commits and no squashing, in any project.
   Each commit should stand on its own.
